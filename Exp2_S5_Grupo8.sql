@@ -1520,18 +1520,16 @@ COMMIT;
 -- CASO 1: Listado de Clientes
 SELECT
     -- RUT formateado
-    c.numrun || '-' || c.dvrun                             AS rut_cliente,
+    TO_CHAR(c.numrun, 'FM99G999G999') || '-' || c.dvrun    AS "RUT Cliente",
     -- Nombre completo
     INITCAP(
-        c.pnombre || ' ' || c.appaterno)                   AS nombre_cliente,
+        c.pnombre || ' ' || c.appaterno)                   AS "Nombre Cliente",
     -- Profesión
-    INITCAP(po.nombre_prof_ofic)                           AS profesion,
-    -- Tipo de cliente
-    INITCAP(tc.nombre_tipo_cliente)                        AS tipo_cliente,
-    -- Año de inscripción
-    EXTRACT(YEAR FROM c.fecha_inscripcion)                 AS anio_inscripcion,
+    UPPER(po.nombre_prof_ofic)                             AS "Profesión Cliente",
     -- Fecha de inscripción formateada
-    TO_DATE(c.fecha_inscripcion, 'DD-MM-YYYY')             AS fecha_inscripcion
+    TO_DATE(c.fecha_inscripcion, 'DD-MM-YYYY')             AS "Fecha de Iscripción",
+    -- Dirección Cliente
+    c.direccion                                            AS "Dirección Cliente"
 FROM cliente c
 JOIN profesion_oficio po
   ON c.cod_prof_ofic = po.cod_prof_ofic
@@ -1555,19 +1553,24 @@ ORDER BY
 
 
 -- CASO 2: Aumento de crédito
+-- DROP TABLE clientes_cupos_compra;
 CREATE TABLE clientes_cupos_compra AS
 SELECT
     -- RUT formateado
-    c.numrun || '-' || c.dvrun                        AS rut_cliente,
+    c.numrun || '-' || UPPER(c.dvrun)                       AS rut_cliente,
     -- Edad en años enteros
-    TRUNC(MONTHS_BETWEEN(SYSDATE, c.fecha_nacimiento) / 12) AS edad_cliente,
+    TRUNC(MONTHS_BETWEEN(SYSDATE, c.fecha_nacimiento) / 12) AS edad,
     -- Cupo disponible para compras, manejando nulos
-    NVL(t.cupo_disp_compra, 0)                        AS cupo_disp_compra,
+    LPAD(NVL(TO_CHAR(t.cupo_disp_compra, 'FM$999G999G999'),0), 15)   AS cupo_disponible_compra,
     -- Año de solicitud de la tarjeta como dato de referencia
-    EXTRACT(YEAR FROM t.fecha_solic_tarjeta)          AS anio_solic_tarjeta
+    -- EXTRACT(YEAR FROM t.fecha_solic_tarjeta)             AS anio_solic_tarjeta,
+    -- Tipo Cliente
+    UPPER(tc.nombre_tipo_cliente)                           AS TIPO_CLIENTE
 FROM cliente c
 JOIN tarjeta_cliente t
   ON c.numrun = t.numrun
+JOIN tipo_cliente tc
+  ON c.cod_tipo_cliente = tc.cod_tipo_cliente
 WHERE
     -- Comparación contra el máximo cupo disponible del año anterior
     NVL(t.cupo_disp_compra, 0) >=
@@ -1577,4 +1580,6 @@ WHERE
         WHERE  EXTRACT(YEAR FROM t2.fecha_solic_tarjeta)
                = EXTRACT(YEAR FROM SYSDATE) - 1
     );
-SELECT * FROM clientes_cupos_compra;
+
+SELECT * FROM clientes_cupos_compra
+ORDER BY edad;
